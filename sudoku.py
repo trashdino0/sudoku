@@ -25,28 +25,24 @@ def get_sudoku_matrix():
     A = np.zeros((324, 729), dtype=float)
     matrix_row = 0
 
-    # Constraint 1: One number per cell (81 rows)
     for r in range(9):
         for c in range(9):
             for v in range(9):
                 A[matrix_row, r * 81 + c * 9 + v] = 1
             matrix_row += 1
 
-    # Constraint 2: One of each number per row (81 rows)
     for r in range(9):
         for v in range(9):
             for c in range(9):
                 A[matrix_row, r * 81 + c * 9 + v] = 1
             matrix_row += 1
 
-    # Constraint 3: One of each number per col (81 rows)
     for c in range(9):
         for v in range(9):
             for r in range(9):
                 A[matrix_row, r * 81 + c * 9 + v] = 1
             matrix_row += 1
 
-    # Constraint 4: One of each number per 3x3 box (81 rows)
     for br in range(3):
         for bc in range(3):
             for v in range(9):
@@ -71,11 +67,9 @@ def parse_board(text):
 
 def solve_sudoku_ilp(board):
     """Return the solved 9x9 board, or ``None`` if the puzzle is infeasible."""
-    # 1. Get the base rules matrix
     A = get_sudoku_matrix()
     b = np.ones(324)
 
-    # 2. Inject the starting clues as extra matrix rows
     clue_A = []
     clue_b = []
     for r in range(9):
@@ -91,26 +85,21 @@ def solve_sudoku_ilp(board):
         A = np.vstack((A, np.array(clue_A)))
         b = np.append(b, np.ones(len(clue_b)))
 
-    # 3. Define the constraints for the Mixed-Integer Linear Programming solver
-    # We want A*x == b exactly
+    # A*x must equal b.
     constraints = LinearConstraint(A, lb=b, ub=b)
 
     # Every variable must be bounded between 0 and 1
     bounds = Bounds(0, 1)
 
-    # CRITICAL STEP: Tell the solver that all 729 variables MUST be integers (1)
     integrality = np.ones(729)
 
-    # Objective function is zero because we just need any valid/feasible solution
     c = np.zeros(729)
 
-    # 4. Run the matrix optimization solver
     res = milp(c=c, constraints=constraints, bounds=bounds, integrality=integrality)
 
     if not res.success:
         return None
 
-    # 5. Extract and map the optimized vector back to the 2D board
     x = np.round(res.x)
     solved_board = [[0 for _ in range(9)] for _ in range(9)]
     for r in range(9):
